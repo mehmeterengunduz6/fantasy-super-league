@@ -1,0 +1,187 @@
+// Datasource
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Generator
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  fantasyTeams FantasyTeam[]
+}
+
+model Club {
+  id        String  @id @default(cuid())
+  apiId     Int     @unique
+  name      String
+  shortName String
+  logoUrl   String?
+  hex       String? // Primary shirt color
+  secondary String? // Secondary shirt color
+  players   Player[]
+  home      Fixture[] @relation("HomeClub")
+  away      Fixture[] @relation("AwayClub")
+}
+
+
+model Player {
+  id       String   @id @default(cuid())
+  apiId    Int      @unique
+  name     String
+  position String // GK, DEF, MID, FWD
+  status   String   @default("active")
+  clubId   String
+  club     Club     @relation(fields: [clubId], references: [id])
+  prices   PlayerPrice[]
+  stats    PlayerStat[]
+  squadPlayers SquadPlayer[]
+  points   PlayerPoints[]
+}
+
+model Season {
+  id       String     @id @default(cuid())
+  year     Int
+  leagueId Int
+  gameweeks Gameweek[]
+  fixtures  Fixture[]
+  squads    Squad[]
+}
+
+
+model Gameweek {
+  id         String          @id @default(cuid())
+  seasonId   String
+  season     Season          @relation(fields: [seasonId], references: [id])
+  index      Int
+  name       String
+  startAt    DateTime
+  deadlineAt DateTime
+  status     String  @default("upcoming")
+  fixtures   Fixture[]
+  playerPrices PlayerPrice[]
+  playerPoints PlayerPoints[]
+  teamPoints   TeamPoints[]
+  squads       Squad[]
+}
+
+model Fixture {
+  id          String     @id @default(cuid())
+  apiId       Int        @unique
+  seasonId    String
+  season      Season     @relation(fields: [seasonId], references: [id])
+  gameweekId  String?
+  gameweek    Gameweek?  @relation(fields: [gameweekId], references: [id])
+  homeClubId  String
+  homeClub    Club       @relation("HomeClub", fields: [homeClubId], references: [id])
+  awayClubId  String
+  awayClub    Club       @relation("AwayClub", fields: [awayClubId], references: [id])
+  kickOffAt   DateTime
+  status      String
+  stats       PlayerStat[]
+}
+
+model PlayerPrice {
+  id          String   @id @default(cuid())
+  playerId    String
+  player      Player   @relation(fields: [playerId], references: [id])
+  gameweekId  String
+  gameweek    Gameweek @relation(fields: [gameweekId], references: [id])
+  price       Decimal
+}
+
+model FantasyTeam {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  name      String
+  bank      Decimal  @default(100.0)
+  createdAt DateTime @default(now())
+  squads    Squad[]
+  teamPoints TeamPoints[]
+}
+
+model Squad {
+  id               String   @id @default(cuid())
+  fantasyTeamId    String
+  fantasyTeam      FantasyTeam @relation(fields: [fantasyTeamId], references: [id])
+  seasonId         String
+  season           Season   @relation(fields: [seasonId], references: [id])
+  activeGameweekId String?
+  activeGameweek   Gameweek? @relation(fields: [activeGameweekId], references: [id])
+  players          SquadPlayer[]
+  transfers        Transfer[]
+}
+
+model SquadPlayer {
+  id        String  @id @default(cuid())
+  squadId   String
+  squad     Squad   @relation(fields: [squadId], references: [id])
+  playerId  String
+  player    Player  @relation(fields: [playerId], references: [id])
+  slot      Int     // 1-15
+  isStarter Boolean @default(false)
+  isCaptain Boolean @default(false)
+}
+
+model Transfer {
+  id           String @id @default(cuid())
+  squadId      String
+  squad        Squad  @relation(fields: [squadId], references: [id])
+  outPlayerId  String
+  inPlayerId   String
+  gameweekId   String
+  priceDiff    Decimal
+}
+
+model PlayerStat {
+  id          String   @id @default(cuid())
+  playerId    String
+  player      Player   @relation(fields: [playerId], references: [id])
+  fixtureId   String
+  fixture     Fixture  @relation(fields: [fixtureId], references: [id])
+  minutes     Int      @default(0)
+  goals       Int      @default(0)
+  assists     Int      @default(0)
+  cs          Boolean  @default(false)
+  conceded    Int      @default(0)
+  saves       Int      @default(0)
+  yc          Boolean  @default(false)
+  rc          Boolean  @default(false)
+  og          Int      @default(0)
+  pensSaved   Int      @default(0)
+  pensMissed  Int      @default(0)
+
+  @@unique([playerId, fixtureId], name: "playerId_fixtureId")
+}
+
+model PlayerPoints {
+  id           String   @id @default(cuid())
+  playerId     String
+  player       Player   @relation(fields: [playerId], references: [id])
+  gameweekId   String
+  gameweek     Gameweek @relation(fields: [gameweekId], references: [id])
+  basePoints   Int
+  captainApplied Boolean @default(false)
+  totalPoints  Int
+
+  @@unique([playerId, gameweekId], name: "playerId_gameweekId")
+}
+
+model TeamPoints {
+  id           String    @id @default(cuid())
+  fantasyTeamId String
+  fantasyTeam  FantasyTeam @relation(fields: [fantasyTeamId], references: [id])
+  gameweekId   String
+  gameweek     Gameweek  @relation(fields: [gameweekId], references: [id])
+  points       Int
+
+  @@unique([fantasyTeamId, gameweekId], name: "fantasyTeamId_gameweekId")
+}
+
